@@ -6,6 +6,8 @@ export type Note = {
 	createdAt: string;
 	updatedAt: string;
 	itemCount?: number;
+	ownerUsername?: string | null;
+	ownerName?: string | null;
 };
 
 export type NoteItem = {
@@ -21,12 +23,19 @@ class NotesStore {
 	items = $state<NoteItem[]>([]);
 	loading = $state(false);
 	error = $state("");
+	viewUserId = $state<number | "all" | null>(null);
 
 	async load() {
 		this.loading = true;
 		this.error = "";
 		try {
-			const res = await fetch("/api/notes");
+			const url =
+				this.viewUserId === "all"
+					? "/api/notes?all=1"
+					: typeof this.viewUserId === "number"
+						? `/api/notes?userId=${this.viewUserId}`
+						: "/api/notes";
+			const res = await fetch(url);
 			if (!res.ok) throw new Error("Failed to load notes");
 			const body = (await res.json()) as { notes: Note[] };
 			this.notes = body.notes;
@@ -85,7 +94,10 @@ class NotesStore {
 			const res = await fetch("/api/notes", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
-				body: JSON.stringify({ title: title?.trim() || "Untitled" }),
+				body: JSON.stringify({
+					title: title?.trim() || "Untitled",
+					...(typeof this.viewUserId === "number" ? { userId: this.viewUserId } : {}),
+				}),
 			});
 			if (!res.ok) throw new Error("Failed to create note");
 			const body = (await res.json()) as { note: Note };
@@ -128,6 +140,13 @@ class NotesStore {
 		} catch (e) {
 			this.error = e instanceof Error ? e.message : "Something went wrong";
 		}
+	}
+
+	setViewUser(v: number | "all") {
+		this.viewUserId = v;
+		this.selected = null;
+		this.items = [];
+		this.load();
 	}
 }
 

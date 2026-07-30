@@ -15,8 +15,6 @@
 
 	const sidebar = useSidebar();
 
-let { userId }: { userId?: number } = $props();
-
 	type Mode = null | "create" | "rename";
 	let dialogOpen = $state(false);
 	let mode = $state<Mode>(null);
@@ -44,7 +42,8 @@ let { userId }: { userId?: number } = $props();
 	async function submit() {
 		if (mode === "create") {
 			await notesStore.create(title);
-			if (notesStore.selected) goto(`/dashboard/${userId}/${notesStore.selected.id}`);
+			if (notesStore.selected)
+				goto(`/dashboard/${notesStore.selected.userId}/${notesStore.selected.id}`);
 		} else if (mode === "rename" && targetNote) {
 			await notesStore.rename(targetNote.id, title);
 		}
@@ -54,18 +53,25 @@ let { userId }: { userId?: number } = $props();
 
 <Sidebar.Group class="group-data-[collapsible=icon]:hidden">
 	<Sidebar.GroupLabel>Notes</Sidebar.GroupLabel>
-	<Sidebar.GroupAction onclick={openCreate} title="New note">
-		<PlusIcon />
-		<span class="sr-only">New note</span>
-	</Sidebar.GroupAction>
+	{#if notesStore.viewUserId !== "all"}
+		<Sidebar.GroupAction onclick={openCreate} title="New note">
+			<PlusIcon />
+			<span class="sr-only">New note</span>
+		</Sidebar.GroupAction>
+	{/if}
 	<Sidebar.Menu>
 		{#each notesStore.notes as note (note.id)}
 			<Sidebar.MenuItem>
 				<Sidebar.MenuButton isActive={notesStore.selected?.id === note.id}>
 					{#snippet child({ props })}
-						<a href={`/dashboard/${userId}/${note.id}`} {...props}>
+						<a href={`/dashboard/${note.userId}/${note.id}`} {...props}>
 							<NotebookIcon />
 							<span>{note.title || "Untitled"}</span>
+							{#if notesStore.viewUserId === "all"}
+								<span class="ml-auto shrink-0 truncate text-xs text-muted-foreground">
+									{note.ownerName || note.ownerUsername}
+								</span>
+							{/if}
 						</a>
 					{/snippet}
 				</Sidebar.MenuButton>

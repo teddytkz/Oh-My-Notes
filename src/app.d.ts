@@ -4,7 +4,7 @@ declare global {
 	namespace App {
 		// interface Error {}
 		interface Locals {
-			user?: { id: number; email: string };
+			user?: { id: number; email: string; role: 'administrator' | 'user' };
 		}
 		// interface PageData {}
 		// interface PageState {}

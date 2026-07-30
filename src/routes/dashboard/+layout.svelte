@@ -7,7 +7,7 @@
 </script>
 
 <Sidebar.Provider class="h-dvh">
-	<AppSidebar user={data.user} />
+	<AppSidebar user={data.user} adminUsers={data.adminUsers} />
 	<Sidebar.Inset class="overflow-hidden">
 		{@render children()}
 	</Sidebar.Inset>

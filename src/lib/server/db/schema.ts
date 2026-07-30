@@ -1,4 +1,4 @@
-import { mysqlTable, int, varchar, text, timestamp } from 'drizzle-orm/mysql-core';
+import { mysqlTable, int, varchar, text, timestamp, mysqlEnum } from 'drizzle-orm/mysql-core';
 
 export const users = mysqlTable('users', {
 	id: int('id').autoincrement().primaryKey(),
@@ -6,11 +6,13 @@ export const users = mysqlTable('users', {
 	name: varchar('name', { length: 255 }).notNull().default(''),
 	email: varchar('email', { length: 255 }).notNull().unique(),
 	passwordHash: varchar('password_hash', { length: 255 }).notNull(),
+	role: mysqlEnum('role', ['administrator', 'user']).notNull().default('user'),
 	createdAt: timestamp('created_at').defaultNow().notNull(),
 	updatedAt: timestamp('updated_at').defaultNow().onUpdateNow().notNull()
 });
 
 export type User = typeof users.$inferSelect;
+export type Role = User['role'];
 
 export const sessions = mysqlTable('sessions', {
 	id: int('id').autoincrement().primaryKey(),

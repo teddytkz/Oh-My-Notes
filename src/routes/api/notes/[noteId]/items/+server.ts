@@ -1,5 +1,5 @@
 import { json, error } from '@sveltejs/kit';
-import { and, asc, eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import type { RequestHandler } from './$types';
 import { db } from '$lib/server/db';
 import { notes, noteItems } from '$lib/server/db/schema';
@@ -9,9 +9,11 @@ async function getOwnedNote(locals: App.Locals, noteId: number) {
 	const [note] = await db
 		.select()
 		.from(notes)
-		.where(and(eq(notes.id, noteId), eq(notes.userId, locals.user.id)))
+		.where(eq(notes.id, noteId))
 		.limit(1);
-	if (!note) throw error(404, 'Not found');
+	if (!note || (note.userId !== locals.user.id && locals.user.role !== 'administrator')) {
+		throw error(404, 'Not found');
+	}
 	return note;
 }
 

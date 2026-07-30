@@ -1,5 +1,5 @@
 import { redirect } from "@sveltejs/kit";
-import { getUserProfile } from "$lib/server/users";
+import { getUserProfile, listAllUsers } from "$lib/server/users";
 import type { LayoutServerLoad } from "./$types";
 
 export const load: LayoutServerLoad = async ({ locals }) => {
@@ -15,7 +15,9 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 			id: profile.id,
 			username: profile.username,
 			name: profile.name,
-			email: profile.email
-		}
+			email: profile.email,
+			role: profile.role
+		},
+		adminUsers: profile.role === "administrator" ? await listAllUsers() : []
 	};
 };

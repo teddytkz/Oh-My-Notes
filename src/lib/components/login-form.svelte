@@ -1,11 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import {
-		FieldGroup,
-		Field,
-		FieldLabel,
-		FieldDescription
-	} from '$lib/components/ui/field/index.js';
+	import { FieldGroup, Field, FieldLabel } from '$lib/components/ui/field/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { cn, type WithElementRef } from '$lib/utils.js';
@@ -70,9 +65,5 @@
 		<Field>
 			<Button type="submit" disabled={loading}>{loading ? 'Logging in…' : 'Login'}</Button>
 		</Field>
-		<FieldDescription class="text-center">
-			Don't have an account?
-			<a href="/register" class="underline underline-offset-4">Sign up</a>
-			</FieldDescription>
 	</FieldGroup>
 </form>

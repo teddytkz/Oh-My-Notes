@@ -3,6 +3,7 @@ import { hash as argon2Hash, verify as argon2Verify } from '@node-rs/argon2';
 import { SignJWT, jwtVerify } from 'jose';
 import { randomBytes, createHash } from 'node:crypto';
 import type { Cookies } from '@sveltejs/kit';
+import type { Role } from './db/schema';
 
 const ACCESS_COOKIE = 'session';
 const REFRESH_COOKIE = 'refresh_token';
@@ -12,7 +13,7 @@ const REFRESH_TOKEN_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
 const secret = new TextEncoder().encode(process.env.SESSION_SECRET!);
 
-export type SessionUser = { id: number; email: string };
+export type SessionUser = { id: number; email: string; role: Role };
 
 export async function hashPassword(password: string): Promise<string> {
 	return argon2Hash(password);
@@ -31,7 +32,7 @@ export function needsRehash(hash: string): boolean {
 }
 
 export async function signAccessToken(user: SessionUser): Promise<string> {
-	return new SignJWT({ id: user.id, email: user.email })
+	return new SignJWT({ id: user.id, email: user.email, role: user.role })
 		.setProtectedHeader({ alg: 'HS256' })
 		.setIssuedAt()
 		.setExpirationTime(ACCESS_TOKEN_TTL)
@@ -41,8 +42,12 @@ export async function signAccessToken(user: SessionUser): Promise<string> {
 export async function verifyAccessToken(token: string): Promise<SessionUser | null> {
 	try {
 		const { payload } = await jwtVerify(token, secret);
-		if (typeof payload.id === 'number' && typeof payload.email === 'string') {
-			return { id: payload.id, email: payload.email };
+		if (
+			typeof payload.id === 'number' &&
+			typeof payload.email === 'string' &&
+			(payload.role === 'administrator' || payload.role === 'user')
+		) {
+			return { id: payload.id, email: payload.email, role: payload.role as Role };
 		}
 		return null;
 	} catch {

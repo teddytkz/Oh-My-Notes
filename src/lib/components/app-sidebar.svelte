@@ -1,13 +1,9 @@
 <script lang="ts" module>
-	import BookOpenIcon from "@lucide/svelte/icons/book-open";
-	import BotIcon from "@lucide/svelte/icons/bot";
 	import ChartPieIcon from "@lucide/svelte/icons/chart-pie";
 	import FrameIcon from "@lucide/svelte/icons/frame";
 	import LifeBuoyIcon from "@lucide/svelte/icons/life-buoy";
 	import MapIcon from "@lucide/svelte/icons/map";
 	import SendIcon from "@lucide/svelte/icons/send";
-	import Settings2Icon from "@lucide/svelte/icons/settings-2";
-	import SquareTerminalIcon from "@lucide/svelte/icons/square-terminal";
 
 	const data = {
 		user: {
@@ -15,93 +11,6 @@
 			email: "m@example.com",
 			avatar: "/avatars/shadcn.jpg",
 		},
-		navMain: [
-			{
-				title: "Playground",
-				url: "#",
-				icon: SquareTerminalIcon,
-				isActive: true,
-				items: [
-					{
-						title: "History",
-						url: "#",
-					},
-					{
-						title: "Starred",
-						url: "#",
-					},
-					{
-						title: "Settings",
-						url: "#",
-					},
-				],
-			},
-			{
-				title: "Models",
-				url: "#",
-				icon: BotIcon,
-				items: [
-					{
-						title: "Genesis",
-						url: "#",
-					},
-					{
-						title: "Explorer",
-						url: "#",
-					},
-					{
-						title: "Quantum",
-						url: "#",
-					},
-				],
-			},
-			{
-				title: "Documentation",
-				url: "#",
-				icon: BookOpenIcon,
-				items: [
-					{
-						title: "Introduction",
-						url: "#",
-					},
-					{
-						title: "Get Started",
-						url: "#",
-					},
-					{
-						title: "Tutorials",
-						url: "#",
-					},
-					{
-						title: "Changelog",
-						url: "#",
-					},
-				],
-			},
-			{
-				title: "Settings",
-				url: "#",
-				icon: Settings2Icon,
-				items: [
-					{
-						title: "General",
-						url: "#",
-					},
-					{
-						title: "Team",
-						url: "#",
-					},
-					{
-						title: "Billing",
-						url: "#",
-					},
-					{
-						title: "Limits",
-						url: "#",
-					},
-				],
-			},
-		],
 		navSecondary: [
 			{
 				title: "Support",
@@ -140,15 +49,18 @@
 	import NavSecondary from "./nav-secondary.svelte";
 	import NavUser from "./nav-user.svelte";
 	import * as Sidebar from "$lib/components/ui/sidebar/index.js";
+	import { notesStore } from "$lib/notes.svelte.js";
 	import CommandIcon from "@lucide/svelte/icons/command";
 	import type { ComponentProps } from "svelte";
 
 	let {
 		ref = $bindable(null),
 		user,
+		adminUsers = [],
 		...restProps
 	}: ComponentProps<typeof Sidebar.Root> & {
-		user?: { id: number; username: string; name: string; email: string };
+		user?: { id: number; username: string; name: string; email: string; role: "administrator" | "user" };
+		adminUsers?: { id: number; username: string; name: string; email: string; role: "administrator" | "user" }[];
 	} = $props();
 
 	// ponytail: demo `data.user` is the fallback; real user passed from dashboard layout
@@ -177,11 +89,32 @@
 					{/snippet}
 				</Sidebar.MenuButton>
 			</Sidebar.MenuItem>
+			{#if user?.role === "administrator"}
+				<Sidebar.MenuItem>
+					<select
+						class="w-full rounded-md border border-sidebar-border bg-sidebar px-2 py-1.5 text-sm text-sidebar-foreground"
+						value={notesStore.viewUserId === null ? user.id : notesStore.viewUserId}
+						onchange={(e) => {
+							const v = e.currentTarget.value;
+							notesStore.setViewUser(v === "all" ? "all" : Number(v));
+						}}
+					>
+						{#each adminUsers as adminUser (adminUser.id)}
+							<option value={adminUser.id}>
+								{adminUser.name || adminUser.username}{adminUser.id === user.id ? " (you)" : ""}
+							</option>
+						{/each}
+						<option value="all">All</option>
+					</select>
+				</Sidebar.MenuItem>
+			{/if}
 		</Sidebar.Menu>
 	</Sidebar.Header>
 	<Sidebar.Content>
-		<NavNotes userId={user?.id} />
-		<NavMain items={data.navMain} />
+		<NavNotes />
+		{#if user?.role === "administrator"}
+			<NavMain />
+		{/if}
 		<NavSecondary items={data.navSecondary} class="mt-auto" />
 	</Sidebar.Content>
 	<Sidebar.Footer>

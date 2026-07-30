@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- [2026-07-30] Planned: `users.role` (`administrator`/`user`), JWT-carried role, removal of self-registration (`/register`, `register-form.svelte`, `POST /api/auth/register`), admin-only `/dashboard/admin/users` (list/create/delete users, view another user's profile+sessions read-only), and an admin sidebar selector to view/manage a specific user's notes (full CRUD) or "All" users' notes tagged by owner. Notes API (`/api/notes*`) gains owner-or-admin authorization and `?userId=`/`?all=1` scoping, backward-compatible for non-admins (`docs/planning/prd-009-admin-roles-user-management.md`).
+
 ### Fixed
 
 - [2026-07-29] Planned: auto-scroll bubble list to bottom on note selection and after sending a new item (`docs/planning/fix-005-scroll-to-bottom.md`).

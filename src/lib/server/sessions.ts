@@ -35,7 +35,7 @@ export async function rotateSession(
 	}
 
 	const [user] = await db
-		.select({ id: users.id, email: users.email })
+		.select({ id: users.id, email: users.email, role: users.role })
 		.from(users)
 		.where(eq(users.id, session.userId))
 		.limit(1);

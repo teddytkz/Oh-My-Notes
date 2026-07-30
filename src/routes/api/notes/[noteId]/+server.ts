@@ -11,7 +11,9 @@ async function getOwnedNote(locals: App.Locals, noteId: number) {
 		.from(notes)
 		.where(eq(notes.id, noteId))
 		.limit(1);
-	if (!note || note.userId !== locals.user.id) throw error(404, 'Not found');
+	if (!note || (note.userId !== locals.user.id && locals.user.role !== 'administrator')) {
+		throw error(404, 'Not found');
+	}
 	return note;
 }
 

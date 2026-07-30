@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { db } from './db';
 import { users, type User } from './db/schema';
 
@@ -48,4 +48,20 @@ export async function updateUserProfile(
 	const user = await getUserProfile(id);
 	if (!user) throw new Error('User not found after update');
 	return user;
+}
+
+export async function listAllUsers(): Promise<
+	Pick<User, 'id' | 'username' | 'name' | 'email' | 'role' | 'createdAt'>[]
+> {
+	return db
+		.select({
+			id: users.id,
+			username: users.username,
+			name: users.name,
+			email: users.email,
+			role: users.role,
+			createdAt: users.createdAt
+		})
+		.from(users)
+		.orderBy(asc(users.username));
 }

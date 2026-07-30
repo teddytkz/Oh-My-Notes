@@ -28,7 +28,7 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 		await db.update(users).set({ passwordHash }).where(eq(users.id, user.id));
 	}
 
-	const accessToken = await signAccessToken({ id: user.id, email: user.email });
+	const accessToken = await signAccessToken({ id: user.id, email: user.email, role: user.role });
 	const refreshToken = await createSession(user.id, request.headers.get('user-agent'));
 	setAuthCookies(cookies, accessToken, refreshToken);
 	return json({ user: { id: user.id, email: user.email } });
