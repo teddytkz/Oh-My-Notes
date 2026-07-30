@@ -4,9 +4,16 @@ import type { RequestHandler } from './$types';
 import { db } from '$lib/server/db';
 import { users, type Role } from '$lib/server/db/schema';
 import { hashPassword } from '$lib/server/auth';
-import { validateUsername, generateUniqueUsername } from '$lib/server/users';
+import { validateUsername, generateUniqueUsername, listAllUsers } from '$lib/server/users';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export const GET: RequestHandler = async ({ locals }) => {
+	if (!locals.user) throw error(401, 'Unauthorized');
+	if (locals.user.role !== 'administrator') throw error(403, 'Forbidden');
+
+	return json({ users: await listAllUsers() });
+};
 
 export const POST: RequestHandler = async ({ locals, request }) => {
 	if (!locals.user) throw error(401, 'Unauthorized');

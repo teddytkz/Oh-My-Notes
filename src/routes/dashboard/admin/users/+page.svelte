@@ -2,16 +2,34 @@
 	import * as Sidebar from "$lib/components/ui/sidebar/index.js";
 	import * as Breadcrumb from "$lib/components/ui/breadcrumb/index.js";
 	import * as Dialog from "$lib/components/ui/dialog/index.js";
-	import * as Card from "$lib/components/ui/card/index.js";
+	import * as Table from "$lib/components/ui/table/index.js";
 	import { Separator } from "$lib/components/ui/separator/index.js";
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { Input } from "$lib/components/ui/input/index.js";
 	import { Field, FieldGroup, FieldLabel } from "$lib/components/ui/field/index.js";
-	import { invalidateAll } from "$app/navigation";
+	import { createQuery, useQueryClient } from "@tanstack/svelte-query";
 	import { page } from "$app/state";
-	import type { PageData } from "./$types";
 
-	let { data }: { data: PageData } = $props();
+	type AdminUser = {
+		id: number;
+		username: string;
+		name: string;
+		email: string;
+		role: "administrator" | "user";
+		createdAt: string;
+	};
+
+	const queryClient = useQueryClient();
+
+	const usersQuery = createQuery<AdminUser[]>(() => ({
+		queryKey: ["admin-users"],
+		queryFn: async () => {
+			const res = await fetch("/api/admin/users");
+			if (!res.ok) throw new Error("Failed to load users");
+			const body = await res.json();
+			return body.users;
+		},
+	}));
 
 	let addDialogOpen = $state(false);
 	let email = $state("");
@@ -53,7 +71,7 @@
 				return;
 			}
 			addDialogOpen = false;
-			await invalidateAll();
+			await queryClient.invalidateQueries({ queryKey: ["admin-users"] });
 		} catch {
 			createError = "Network error";
 		} finally {
@@ -68,7 +86,7 @@
 		deleting = id;
 		try {
 			await fetch(`/api/admin/users/${id}`, { method: "DELETE" });
-			await invalidateAll();
+			await queryClient.invalidateQueries({ queryKey: ["admin-users"] });
 		} finally {
 			deleting = null;
 		}
@@ -89,7 +107,7 @@
 	</header>
 
 	<div class="flex-1 overflow-y-auto p-4 md:p-6">
-		<div class="flex max-w-2xl flex-col gap-4">
+		<div class="flex flex-col gap-4">
 			<div class="flex items-center justify-between">
 				<div>
 					<h2 class="text-lg font-medium">Users</h2>
@@ -98,41 +116,55 @@
 				<Button onclick={openAddDialog}>Add user</Button>
 			</div>
 
-			{#if !data.users.length}
+			{#if usersQuery.isPending}
+				<p class="text-sm text-muted-foreground">Loading…</p>
+			{:else if usersQuery.isError}
+				<p class="text-sm text-destructive">{usersQuery.error?.message ?? "Failed to load users"}</p>
+			{:else if !usersQuery.data.length}
 				<p class="text-sm text-muted-foreground">No users found.</p>
 			{:else}
-				<ul class="flex flex-col gap-2">
-					{#each data.users as u (u.id)}
-						<li>
-							<Card.Root class="flex-row items-center justify-between gap-4 px-4 py-3">
-								<div class="min-w-0">
-									<p class="truncate text-sm font-medium">
-										{u.name || u.username}
-										<span class="ml-2 rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
-											{u.role}
-										</span>
-									</p>
-									<p class="truncate text-xs text-muted-foreground">{u.username} · {u.email}</p>
-								</div>
-								<div class="flex shrink-0 items-center gap-2">
-									<Button variant="outline" size="sm" href={`/dashboard/admin/users/${u.id}`}>
-										Profile
-									</Button>
-									{#if u.id !== page.data.user?.id}
-										<Button
-											variant="destructive"
-											size="sm"
-											disabled={deleting === u.id}
-											onclick={() => deleteUser(u.id)}
-										>
-											{deleting === u.id ? "Deleting…" : "Delete"}
+				<Table.Root>
+					<Table.Header>
+						<Table.Row>
+							<Table.Head>Name</Table.Head>
+							<Table.Head>Username</Table.Head>
+							<Table.Head>Email</Table.Head>
+							<Table.Head>Role</Table.Head>
+							<Table.Head class="text-right">Actions</Table.Head>
+						</Table.Row>
+					</Table.Header>
+					<Table.Body>
+						{#each usersQuery.data as u (u.id)}
+							<Table.Row>
+								<Table.Cell class="font-medium">{u.name || u.username}</Table.Cell>
+								<Table.Cell>{u.username}</Table.Cell>
+								<Table.Cell class="text-muted-foreground">{u.email}</Table.Cell>
+								<Table.Cell>
+									<span class="rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
+										{u.role}
+									</span>
+								</Table.Cell>
+								<Table.Cell class="text-right">
+									<div class="flex justify-end gap-2">
+										<Button variant="outline" size="sm" href={`/dashboard/admin/users/${u.id}`}>
+											Profile
 										</Button>
-									{/if}
-								</div>
-							</Card.Root>
-						</li>
-					{/each}
-				</ul>
+										{#if u.id !== page.data.user?.id}
+											<Button
+												variant="destructive"
+												size="sm"
+												disabled={deleting === u.id}
+												onclick={() => deleteUser(u.id)}
+											>
+												{deleting === u.id ? "Deleting…" : "Delete"}
+											</Button>
+										{/if}
+									</div>
+								</Table.Cell>
+							</Table.Row>
+						{/each}
+					</Table.Body>
+				</Table.Root>
 			{/if}
 		</div>
 	</div>
