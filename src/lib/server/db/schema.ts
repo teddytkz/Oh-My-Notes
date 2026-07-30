@@ -2,18 +2,30 @@ import { mysqlTable, int, varchar, text, timestamp } from 'drizzle-orm/mysql-cor
 
 export const users = mysqlTable('users', {
 	id: int('id').autoincrement().primaryKey(),
+	username: varchar('username', { length: 32 }).notNull().unique(),
+	name: varchar('name', { length: 255 }).notNull().default(''),
 	email: varchar('email', { length: 255 }).notNull().unique(),
 	passwordHash: varchar('password_hash', { length: 255 }).notNull(),
-	createdAt: timestamp('created_at').defaultNow().notNull()
+	createdAt: timestamp('created_at').defaultNow().notNull(),
+	updatedAt: timestamp('updated_at').defaultNow().onUpdateNow().notNull()
 });
 
 export type User = typeof users.$inferSelect;
 
+export const sessions = mysqlTable('sessions', {
+	id: int('id').autoincrement().primaryKey(),
+	userId: int('user_id').notNull(),
+	refreshTokenHash: varchar('refresh_token_hash', { length: 64 }).notNull().unique(),
+	userAgent: varchar('user_agent', { length: 512 }),
+	expiresAt: timestamp('expires_at').notNull(),
+	createdAt: timestamp('created_at').defaultNow().notNull()
+});
+
+export type Session = typeof sessions.$inferSelect;
+
 export const notes = mysqlTable('notes', {
 	id: int('id').autoincrement().primaryKey(),
-	userId: int('user_id')
-		.notNull()
-		.references(() => users.id, { onDelete: 'cascade' }),
+	userId: int('user_id').notNull(),
 	title: varchar('title', { length: 255 }).notNull().default('Untitled'),
 	content: text('content').notNull().default(''),
 	createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -24,9 +36,7 @@ export type Note = typeof notes.$inferSelect;
 
 export const noteItems = mysqlTable('note_items', {
 	id: int('id').autoincrement().primaryKey(),
-	noteId: int('note_id')
-		.notNull()
-		.references(() => notes.id, { onDelete: 'cascade' }),
+	noteId: int('note_id').notNull(),
 	content: text('content').notNull(),
 	createdAt: timestamp('created_at').defaultNow().notNull()
 });

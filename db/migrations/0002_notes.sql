@@ -5,6 +5,5 @@ CREATE TABLE `notes` (
   `content` text NOT NULL DEFAULT '',
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  CONSTRAINT `notes_id` PRIMARY KEY(`id`),
-  CONSTRAINT `notes_user_id_fk` FOREIGN KEY(`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
+  CONSTRAINT `notes_id` PRIMARY KEY(`id`)
 );

@@ -147,11 +147,13 @@
 		ref = $bindable(null),
 		user,
 		...restProps
-	}: ComponentProps<typeof Sidebar.Root> & { user?: { id: number; email: string } } = $props();
+	}: ComponentProps<typeof Sidebar.Root> & {
+		user?: { id: number; username: string; name: string; email: string };
+	} = $props();
 
 	// ponytail: demo `data.user` is the fallback; real user passed from dashboard layout
 	const navUser = $derived(
-		user ? { name: user.email.split("@")[0], email: user.email, avatar: "" } : data.user
+		user ? { name: user.name || user.username, email: user.email, avatar: "" } : data.user
 	);
 </script>
 

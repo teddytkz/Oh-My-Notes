@@ -10,6 +10,7 @@
 	import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
 	import * as Sidebar from "$lib/components/ui/sidebar/index.js";
 	import { useSidebar } from "$lib/components/ui/sidebar/index.js";
+	import { goto } from "$app/navigation";
 
 	let {
 		user,
@@ -22,6 +23,18 @@
 	} = $props();
 
 	const sidebar = useSidebar();
+
+	let loggingOut = $state(false);
+
+	async function logout() {
+		if (loggingOut) return;
+		loggingOut = true;
+		try {
+			await fetch("/api/auth/logout", { method: "POST" });
+		} finally {
+			await goto("/login", { invalidateAll: true });
+		}
+	}
 </script>
 
 <Sidebar.Menu>
@@ -74,8 +87,12 @@
 				<DropdownMenu.Separator />
 				<DropdownMenu.Group>
 					<DropdownMenu.Item>
-						<BadgeCheckIcon />
-						Account
+						{#snippet child({ props })}
+							<a href="/dashboard/profile" {...props}>
+								<BadgeCheckIcon />
+								Profile
+							</a>
+						{/snippet}
 					</DropdownMenu.Item>
 					<DropdownMenu.Item>
 						<CreditCardIcon />
@@ -87,7 +104,7 @@
 					</DropdownMenu.Item>
 				</DropdownMenu.Group>
 				<DropdownMenu.Separator />
-				<DropdownMenu.Item>
+				<DropdownMenu.Item onclick={logout} disabled={loggingOut}>
 					<LogOutIcon />
 					Log out
 				</DropdownMenu.Item>

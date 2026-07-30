@@ -3,7 +3,9 @@ import { eq } from 'drizzle-orm';
 import type { RequestHandler } from './$types';
 import { db } from '$lib/server/db';
 import { users } from '$lib/server/db/schema';
-import { hashPassword, signSession, setSessionCookie } from '$lib/server/auth';
+import { hashPassword, signAccessToken, setAuthCookies } from '$lib/server/auth';
+import { createSession } from '$lib/server/sessions';
+import { generateUniqueUsername } from '$lib/server/users';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -19,9 +21,11 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 	if (existing.length) throw error(409, 'Email already registered');
 
 	const passwordHash = await hashPassword(password);
-	const [user] = await db.insert(users).values({ email, passwordHash }).$returningId();
+	const username = await generateUniqueUsername(email);
+	const [user] = await db.insert(users).values({ email, passwordHash, username }).$returningId();
 
-	const token = await signSession({ id: user.id, email });
-	setSessionCookie(cookies, token);
+	const accessToken = await signAccessToken({ id: user.id, email });
+	const refreshToken = await createSession(user.id, request.headers.get('user-agent'));
+	setAuthCookies(cookies, accessToken, refreshToken);
 	return json({ user: { id: user.id, email } });
 };

@@ -1,9 +1,21 @@
 import { redirect } from "@sveltejs/kit";
+import { getUserProfile } from "$lib/server/users";
 import type { LayoutServerLoad } from "./$types";
 
-export const load: LayoutServerLoad = ({ locals }) => {
+export const load: LayoutServerLoad = async ({ locals }) => {
 	if (!locals.user) {
 		throw redirect(307, "/login");
 	}
-	return { user: locals.user };
+
+	const profile = await getUserProfile(locals.user.id);
+	if (!profile) throw redirect(307, "/login");
+
+	return {
+		user: {
+			id: profile.id,
+			username: profile.username,
+			name: profile.name,
+			email: profile.email
+		}
+	};
 };
