@@ -2,6 +2,7 @@
 	import LaptopIcon from "@lucide/svelte/icons/laptop";
 	import * as Sidebar from "$lib/components/ui/sidebar/index.js";
 	import * as Breadcrumb from "$lib/components/ui/breadcrumb/index.js";
+	import * as Dialog from "$lib/components/ui/dialog/index.js";
 	import { Separator } from "$lib/components/ui/separator/index.js";
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { Input } from "$lib/components/ui/input/index.js";
@@ -89,6 +90,68 @@
 		const date = d instanceof Date ? d : new Date(d);
 		return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
 	}
+
+	let passwordDialogOpen = $state(false);
+	let oldPassword = $state("");
+	let newPassword = $state("");
+	let changingPassword = $state(false);
+	let passwordError = $state("");
+
+	function passwordScore(pw: string): number {
+		if (!pw) return 0;
+		let score = 0;
+		if (pw.length >= 8) score++;
+		if (pw.length >= 12) score++;
+		if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) score++;
+		if (/\d/.test(pw)) score++;
+		if (/[^a-zA-Z0-9]/.test(pw)) score++;
+		return Math.min(score, 4);
+	}
+
+	const passwordMeter = [
+		{ label: "Weak", color: "bg-destructive" },
+		{ label: "Weak", color: "bg-destructive" },
+		{ label: "Fair", color: "bg-orange-500" },
+		{ label: "Good", color: "bg-yellow-500" },
+		{ label: "Strong", color: "bg-emerald-500" },
+	];
+
+	function openPasswordDialog() {
+		oldPassword = "";
+		newPassword = "";
+		passwordError = "";
+		passwordDialogOpen = true;
+	}
+
+	async function changePassword() {
+		passwordError = "";
+		if (!oldPassword || !newPassword) {
+			passwordError = "Fill in both fields";
+			return;
+		}
+		if (newPassword.length < 8) {
+			passwordError = "New password must be at least 8 characters";
+			return;
+		}
+		changingPassword = true;
+		try {
+			const res = await fetch("/api/auth/password", {
+				method: "PATCH",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ oldPassword, newPassword }),
+			});
+			if (!res.ok) {
+				const body = await res.json().catch(() => ({}));
+				passwordError = (body as { message?: string }).message ?? "Failed to change password";
+				return;
+			}
+			passwordDialogOpen = false;
+		} catch {
+			passwordError = "Network error";
+		} finally {
+			changingPassword = false;
+		}
+	}
 </script>
 
 <div class="flex flex-1 min-h-0 flex-col overflow-hidden">
@@ -140,6 +203,16 @@
 
 			<section class="flex flex-col gap-4">
 				<div>
+					<h2 class="text-lg font-medium">Password</h2>
+					<p class="text-sm text-muted-foreground">Change the password used to sign in.</p>
+				</div>
+				<div>
+					<Button variant="outline" onclick={openPasswordDialog}>Change password</Button>
+				</div>
+			</section>
+
+			<section class="flex flex-col gap-4">
+				<div>
 					<h2 class="text-lg font-medium">Sessions</h2>
 					<p class="text-sm text-muted-foreground">Devices currently signed in to your account.</p>
 				</div>
@@ -177,3 +250,55 @@
 		</div>
 	</div>
 </div>
+
+<Dialog.Root bind:open={passwordDialogOpen}>
+	<Dialog.Content>
+		<Dialog.Header>
+			<Dialog.Title>Change password</Dialog.Title>
+		</Dialog.Header>
+		<FieldGroup>
+			<Field>
+				<FieldLabel for="old-password">Current password</FieldLabel>
+				<Input
+					id="old-password"
+					type="password"
+					bind:value={oldPassword}
+					autocomplete="current-password"
+					required
+				/>
+			</Field>
+			<Field>
+				<FieldLabel for="new-password">New password</FieldLabel>
+				<Input
+					id="new-password"
+					type="password"
+					bind:value={newPassword}
+					autocomplete="new-password"
+					minlength={8}
+					required
+				/>
+				<div class="flex gap-1">
+					{#each [0, 1, 2, 3] as i (i)}
+						<div
+							class="h-1.5 flex-1 rounded-full {passwordScore(newPassword) > i
+								? passwordMeter[passwordScore(newPassword)].color
+								: 'bg-muted'}"
+						></div>
+					{/each}
+				</div>
+				{#if newPassword}
+					<p class="text-xs text-muted-foreground">{passwordMeter[passwordScore(newPassword)].label}</p>
+				{/if}
+			</Field>
+			{#if passwordError}
+				<p class="text-sm text-destructive">{passwordError}</p>
+			{/if}
+		</FieldGroup>
+		<Dialog.Footer>
+			<Dialog.Close>Cancel</Dialog.Close>
+			<Button disabled={changingPassword} onclick={changePassword}>
+				{changingPassword ? "Saving…" : "Change password"}
+			</Button>
+		</Dialog.Footer>
+	</Dialog.Content>
+</Dialog.Root>
