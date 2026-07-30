@@ -1,0 +1,38 @@
+# Changelog
+
+## [Unreleased]
+
+### Fixed
+
+- [2026-07-29] Planned: auto-scroll bubble list to bottom on note selection and after sending a new item (`docs/planning/fix-005-scroll-to-bottom.md`).
+
+- [2026-07-28] `$effect` guard: `notesStore.select(note)` now checks `notesStore.selected?.id !== idNote` before calling, preventing `items = []` clears on re-render (`src/routes/dashboard/[idUser]/[idNote]/+page.svelte`).
+- [2026-07-28] `toDate()` now passes ISO strings directly to `new Date(d)` instead of appending `ZZ` (`src/routes/dashboard/[idUser]/[idNote]/+page.svelte`).
+- [2026-07-28] Planned fix: `GET /api/notes` 500 (MariaDB 1064) — live `notes` table missing `content` column (schema drift vs `0002_notes.sql`). Re-run `bun db/migrate.ts` (or guarded `ALTER TABLE notes ADD COLUMN content TEXT NOT NULL DEFAULT ''`) to align DB; rewrite GET to LEFT JOIN + GROUP BY + `count()` for correct `itemCount`. Also unblocks broken `POST /api/notes` (`docs/planning/fix-004-notes-content-500.md`).
+
+### Changed
+
+- [2026-07-28] Planned sidebar reorder: Notes group moved ABOVE Platform (`NavNotes` before `NavMain`) in `src/lib/components/app-sidebar.svelte`. Empty-notes diagnosis: `notes` table has 5 rows all owned by `user_id=2` (`admin@admin`); demo user `demo@ohmynotes.dev` (id 1) owns 0 — so empty sidebar is per-user data scoping, not a code bug. Reviewer to decide: seed demo notes (`db/seeds/002_notes.sql`) or document (`docs/planning/fix-003-sidebar-order-empty-notes.md`).
+
+### Added
+
+- [2026-07-28] Planned kebab menu (Rename/Delete) next to "Notes" label + create/rename dialog: add `dialog` component, rewire "+" to open a name dialog (mode `create`/`rename`), kebab `DropdownMenu` with Rename/Delete on `notesStore.selected` (Delete disabled when `notesStore.items.length > 0`); reuses existing `POST`/`PATCH`/`DELETE /api/notes`, no backend/schema changes. **SUPERSEDED by PRD-008** (`docs/planning/prd-007-note-kebab-menu.md`)
+- [2026-07-28] Planned delete action for empty notes only: sidebar three-dots "Delete" (hidden when note has items), `GET /api/notes` gains computed `itemCount`, `notesStore.delete` added; reuses existing `DELETE /api/notes/[noteId]`, no new endpoint/schema. **SUPERSEDED by PRD-008** (`docs/planning/prd-005-note-delete.md`)
+- [2026-07-28] Planned notes feature with `/dashboard/:id/notes` chat-style UI and `/api/notes` CRUD (`docs/planning/prd-001-notes.md`)
+- [2026-07-28] Planned sidebar note rename (inline three-dots menu) + create-with-name dialog; reuses `PATCH`/`POST /api/notes`, no new endpoints or schema. **SUPERSEDED by PRD-008** (`docs/planning/prd-004-note-rename-create-dialog.md`)
+- [2026-07-28] Planned sidebar notes kebab (Rename/Delete per note) + shared create/rename dialog: add `dialog` component; per-note `DropdownMenu` (reuse `nav-projects.svelte` pattern) with Rename → `openRename(note)` and Delete → `notesStore.delete(note.id)` (disabled when `note.itemCount > 0`); "+" opens dialog (mode `create`) → `notesStore.create(title)` + `goto`; rename mode prefills `note.title`. No API/DB/schema/store changes (`docs/planning/prd-008-sidebar-notes-kebab-dialog.md`)
+- [2026-07-28] Planned `note_items` table + `/api/notes/[noteId]/items` endpoints so each note holds many entries; chat send creates an item instead of appending to `notes.content` (`docs/planning/prd-002-note-items.md`)
+- [2026-07-28] Planned chat UI enhancement in `src/routes/dashboard/[id]/notes/+page.svelte`: date separator pill when calendar day changes between consecutive messages (incl. first), and a muted `HH:MM` timestamp under each right-aligned bubble. UI-only; no API/store/schema changes. `createdAt` parsed robustly (Date or `YYYY-MM-DD HH:MM:SS` string).
+
+## [Unreleased]
+
+### Changed
+
+- [2026-07-28] Planned fix: clicking a sidebar note now navigates to `/dashboard/{userId}/notes` (was only updating `notesStore` without navigating). Thread `userId` from dashboard pages → `AppSidebar` → `NavMain`; guarded `goto` against same-URL re-navigation (`docs/planning/fix-002-note-navigation.md`).
+- [2026-07-28] Planned sidebar notes list + reachable chat page: new `src/lib/components/nav-notes.svelte` (real `notesStore.notes` list, links to `/dashboard/{note.id}/notes`, "+" create via `notesStore.create()` + `goto`), wired into `app-sidebar.svelte` REPLACING demo `NavProjects`; `dashboard/[id]/notes/+page.svelte` now reads `page.params.id` and calls `notesStore.select()` for that id. No schema/API changes.
+- [2026-07-27] Root route `/` now redirects to `/login` via a server `load` that throws `redirect(307, '/login')`. Created `src/routes/+page.server.ts`; deleted the now-dead `src/routes/+page.svelte` (which only showed Login/Register links).
+- [2026-07-27] Fixed vertical `Separator` in dashboard header rendering at full height: changed `class="mr-2 h-4"` → `class="mr-2 data-[orientation=vertical]:h-4"` in `src/routes/dashboard/+page.svelte` (matches `sidebar-07` pattern; equal specificity wins by source order).
+
+### Changed
+
+- [2026-07-28] Planned adoption of shadcn-svelte `sidebar-08` for the dashboard: run `bun x shadcn-svelte@latest add sidebar-08` (also creates the missing `nav-projects.svelte`/`nav-secondary.svelte`, fixing the broken-import compile error), DRY the duplicated `Sidebar.Provider`/`AppSidebar`/`Sidebar.Inset` shell into a new `src/routes/dashboard/+layout.svelte`, and bridge `locals.user` → `data.user` via new `src/routes/dashboard/+layout.server.ts` with a `/login` redirect guard (`docs/planning/prd-006-sidebar-08.md`).
