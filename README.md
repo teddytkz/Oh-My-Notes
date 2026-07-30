@@ -19,11 +19,11 @@
 ## Routes
 - `/register` — create account → redirects to `/dashboard`
 - `/login` — → `/dashboard`
-- `/dashboard` — protected by `dashboard/+layout.server.ts` (redirects to `/login` if not authenticated); uses the shadcn-svelte `sidebar-08` block.
-- `/dashboard/[id]/notes` — protected; chat-style notes UI. `[id]` is the user's id.
+- `/dashboard` — protected by `dashboard/+layout.server.ts` (redirects to `/login` if not authenticated); uses the shadcn-svelte `sidebar-08` block (inset variant, floating panel with rounded corners).
+- `/dashboard/[idUser]/[idNote]` — protected; chat-style notes UI for one note. `idUser` is the user's id, `idNote` is the note's id.
 
 ## Notes
-- `/dashboard/[id]/notes` is a chat-style notes UI: a left sidebar lists the user's notes (newest first), and the right panel renders the selected note's items as chat bubbles, added via the chat input at the bottom. New notes are created from the chat input.
+- `/dashboard/[idUser]/[idNote]` is a chat-style notes UI: a left sidebar lists the user's notes (newest first), and the right panel renders the selected note's items as WhatsApp-style chat bubbles, added via the chat input at the bottom. New notes are created from the chat input.
 
 ### API
 All endpoints are ownership-scoped to the authenticated user (JWT cookie).
