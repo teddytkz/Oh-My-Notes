@@ -101,6 +101,51 @@ class NotesStore {
 		}
 	}
 
+	async updateItem(noteId: number, itemId: number, content: string) {
+		this.error = "";
+		try {
+			const res = await fetch(`/api/notes/${noteId}/items/${itemId}`, {
+				method: "PATCH",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ content }),
+			});
+			if (!res.ok) {
+				let msg = "Failed to update item";
+				try {
+					const body = (await res.json()) as { message?: string };
+					if (body.message) msg = body.message;
+				} catch {}
+				throw new Error(msg);
+			}
+			const body = (await res.json()) as { item: NoteItem };
+			this.items = this.items.map((i) => (i.id === itemId ? body.item : i));
+		} catch (e) {
+			this.error = e instanceof Error ? e.message : "Something went wrong";
+			throw e;
+		}
+	}
+
+	async deleteItem(noteId: number, itemId: number) {
+		this.error = "";
+		try {
+			const res = await fetch(`/api/notes/${noteId}/items/${itemId}`, {
+				method: "DELETE",
+			});
+			if (!res.ok) {
+				let msg = "Failed to delete item";
+				try {
+					const body = (await res.json()) as { message?: string };
+					if (body.message) msg = body.message;
+				} catch {}
+				throw new Error(msg);
+			}
+			this.items = this.items.filter((i) => i.id !== itemId);
+		} catch (e) {
+			this.error = e instanceof Error ? e.message : "Something went wrong";
+			throw e;
+		}
+	}
+
 	async create(title?: string) {
 		this.error = "";
 		try {

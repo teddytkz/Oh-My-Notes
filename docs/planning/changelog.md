@@ -4,6 +4,8 @@
 
 ### Security
 
+- [2026-08-02] **CRITICAL:** Fix-009 (Issue #2) — Path traversal in file deletion: DELETE `/api/notes/[noteId]/items/[itemId]` lacks path validation, attacker with DB access can delete arbitrary files via `attachment_path = '../../../.env'`. Add `node:path` resolve + startsWith check before `fs.unlink()`. OWASP A01:2021, CVSS 8.1 (`docs/planning/fix-009-critical-hotfixes-fix008.md`)
+- [2026-08-02] **CRITICAL:** Fix-009 (Issue #3) — Unbounded content DoS: PATCH `/api/notes/[noteId]/items/[itemId]` accepts unlimited payloads, attacker can exhaust memory/disk. Add 65535-byte length check (MySQL TEXT limit). OWASP A04:2021, CVSS 7.5 (`docs/planning/fix-009-critical-hotfixes-fix008.md`)
 - [2026-08-02] Planned: Fix-007 — WebP magic byte validation accepts RIFF-spoofed AVI/WAV. Current check (RIFF at bytes 0-3) insufficient; WebP requires RIFF at 0-3 AND `WEBP` at 8-11. Special-case `image/webp` in `validateMagicBytes()` to verify both signatures (`docs/planning/fix-007-webp-magic-bytes.md`).
 - [2026-08-02] **CRITICAL:** Fix-006 — File attachment security overhaul (7 vulnerabilities, CVSS 10.0 → 5.3)
   - Move uploads outside `static/` directory, add authenticated endpoint (`src/routes/api/uploads/`)
@@ -16,11 +18,13 @@
 
 ### Added
 
+- [2026-08-02] Planned: Chat bubble edit/delete actions — hover over message bubble shows three-dot menu with Edit (opens dialog with textarea) and Delete (confirmation dialog) options. Backend adds `PATCH`/`DELETE` endpoints at `/api/notes/[noteId]/items/[itemId]`, store gains `updateItem()`/`deleteItem()`, frontend adds `MoreVertical` icon button + dropdown menu + two dialogs in `src/routes/dashboard/[idUser]/[idNote]/+page.svelte`.
 - [2026-08-02] Planned: File attachment support (PDF and images) for dashboard messages. Users can attach files via paperclip button in composer, view attachments in message bubbles, and click to open preview dialog. Files stored on filesystem in `static/uploads/:userId/:noteId/`, schema adds attachment columns to `note_items`, 10MB size limit, MIME validation for images and PDF only (`docs/planning/prd-010-file-attachments.md`).
 - [2026-07-30] Planned: `users.role` (`administrator`/`user`), JWT-carried role, removal of self-registration (`/register`, `register-form.svelte`, `POST /api/auth/register`), admin-only `/dashboard/admin/users` (list/create/delete users, view another user's profile+sessions read-only), and an admin sidebar selector to view/manage a specific user's notes (full CRUD) or "All" users' notes tagged by owner. Notes API (`/api/notes*`) gains owner-or-admin authorization and `?userId=`/`?all=1` scoping, backward-compatible for non-admins (`docs/planning/prd-009-admin-roles-user-management.md`).
 
 ### Fixed
 
+- [2026-08-02] **CRITICAL:** Fix-009 (Issue #1) — Dialog state persistence: Edit/delete dialogs (`editingItem`, `deletingItem`) survive note switching, causing wrong-item operations when user opens dialog in note A, switches to note B, saves → operates on note A's item with note B's context. Add dialog reset in `$effect` cleanup (`docs/planning/fix-009-critical-hotfixes-fix008.md`)
 - [2026-07-29] Planned: auto-scroll bubble list to bottom on note selection and after sending a new item (`docs/planning/fix-005-scroll-to-bottom.md`).
 
 - [2026-07-28] `$effect` guard: `notesStore.select(note)` now checks `notesStore.selected?.id !== idNote` before calling, preventing `items = []` clears on re-render (`src/routes/dashboard/[idUser]/[idNote]/+page.svelte`).

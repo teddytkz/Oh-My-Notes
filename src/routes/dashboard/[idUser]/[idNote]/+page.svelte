@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { FileText, Paperclip, RotateCcw, Send, X, ZoomIn, ZoomOut } from "@lucide/svelte";
+	import { FileText, MoreVertical, Paperclip, RotateCcw, Send, X, ZoomIn, ZoomOut } from "@lucide/svelte";
 	import { page } from "$app/state";
 	import * as Sidebar from "$lib/components/ui/sidebar/index.js";
 	import * as Breadcrumb from "$lib/components/ui/breadcrumb/index.js";
 	import * as Dialog from "$lib/components/ui/dialog/index.js";
+	import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
 	import { Separator } from "$lib/components/ui/separator/index.js";
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { notesStore, type NoteItem } from "$lib/notes.svelte.js";
@@ -14,11 +15,18 @@
 
 	let message = $state("");
 	let sending = $state(false);
+	let editingItem = $state<NoteItem | null>(null);
+	let editContent = $state("");
+	let editSaving = $state(false);
+	let deletingItem = $state<NoteItem | null>(null);
+	let deletePending = $state(false);
 	let scrollContainer: HTMLDivElement | undefined = $state();
 	let fileInput: HTMLInputElement | undefined = $state();
 	let selectedFile = $state<File | null>(null);
 	let previewUrl = $state<string | null>(null);
 	let previewItem = $state<NoteItem | null>(null);
+	let dragOver = $state(false);
+	let dragError = $state<string | null>(null);
 
 	$effect(() => {
 		if (selectedFile && selectedFile.type.startsWith("image/")) {
@@ -44,6 +52,9 @@
 		} else if (notes.length && !loading) {
 			const note = notes.find((n) => n.id === idNote);
 			if (note && notesStore.selected?.id !== idNote) {
+				// Clear dialog state before switching notes
+				editingItem = null;
+				deletingItem = null;
 				notesStore.select(note);
 			}
 		}
@@ -84,8 +95,51 @@
 		}
 	}
 
+	const MAX_FILE_SIZE = 10 * 1024 * 1024; // mirrors server limit in api/notes/[noteId]/items/+server.ts
+	const ALLOWED_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf"];
+
+	function setFile(file: File | null | undefined) {
+		if (!file) return;
+		if (!ALLOWED_TYPES.includes(file.type)) {
+			dragError = `${file.name}: unsupported type (png, jpeg, gif, webp, pdf only)`;
+			return;
+		}
+		if (file.size > MAX_FILE_SIZE) {
+			dragError = `${file.name}: exceeds 10MB limit`;
+			return;
+		}
+		dragError = null;
+		selectedFile = file;
+		if (fileInput) fileInput.value = "";
+	}
+
 	function handleFileSelect() {
-		selectedFile = fileInput?.files?.[0] ?? null;
+		setFile(fileInput?.files?.[0]);
+	}
+
+	function handleDragOver(e: DragEvent) {
+		e.preventDefault();
+		dragOver = true;
+	}
+
+	function handleDragLeave(e: DragEvent) {
+		e.preventDefault();
+		if (e.target === e.currentTarget) dragOver = false;
+	}
+
+	function handleDrop(e: DragEvent) {
+		e.preventDefault();
+		dragOver = false;
+		setFile(e.dataTransfer?.files?.[0]);
+	}
+
+	function handlePaste(e: ClipboardEvent) {
+		const file = Array.from(e.clipboardData?.items ?? []).find(
+			(i) => i.kind === "file" && i.type.startsWith("image/")
+		)?.getAsFile();
+		if (!file) return;
+		e.preventDefault();
+		setFile(file);
 	}
 
 	function formatFileSize(bytes: number | null): string {
@@ -106,6 +160,43 @@
 		imgScale = 1;
 		imgTx = 0;
 		imgTy = 0;
+	}
+
+	function openEditDialog(item: NoteItem) {
+		editingItem = item;
+		editContent = item.content;
+	}
+
+	async function handleSaveEdit() {
+		if (!editingItem || !notesStore.selected || editSaving) return;
+		const content = editContent.trim();
+		if (!content) return;
+		editSaving = true;
+		try {
+			await notesStore.updateItem(notesStore.selected.id, editingItem.id, content);
+			editingItem = null;
+		} catch {
+			// error already surfaced via notesStore.error
+		} finally {
+			editSaving = false;
+		}
+	}
+
+	function openDeleteDialog(item: NoteItem) {
+		deletingItem = item;
+	}
+
+	async function handleConfirmDelete() {
+		if (!deletingItem || !notesStore.selected || deletePending) return;
+		deletePending = true;
+		try {
+			await notesStore.deleteItem(notesStore.selected.id, deletingItem.id);
+			deletingItem = null;
+		} catch {
+			// error already surfaced via notesStore.error
+		} finally {
+			deletePending = false;
+		}
 	}
 
 	// ---- image zoom/pan (native, no deps) ----
@@ -243,10 +334,32 @@
 							>{formatDateSep(item.createdAt)}</span>
 						</div>
 					{/if}
-					<div class="flex justify-start max-w-[80%] min-w-0">
+					<div class="group relative flex justify-start max-w-[80%] min-w-0">
 						<div
 							class="relative min-w-0 max-w-full rounded-2xl rounded-bl-none bg-emerald-100 px-3 py-2 text-sm text-emerald-950 shadow-sm before:pointer-events-none before:absolute before:-bottom-[2px] before:-left-[7px] before:h-[25px] before:w-5 before:rounded-br-[15px] before:bg-[inherit] before:content-[''] after:pointer-events-none after:absolute after:-bottom-[2px] after:-left-[10px] after:h-[25px] after:w-[10px] after:rounded-br-[10px] after:bg-background after:content-[''] dark:bg-emerald-900/60 dark:text-emerald-50"
 						>
+							<DropdownMenu.Root>
+								<DropdownMenu.Trigger>
+									{#snippet child({ props })}
+										<Button
+											{...props}
+											variant="ghost"
+											size="icon-sm"
+											class="absolute top-2 right-2 z-10 size-6 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 rounded-full"
+											aria-label="Message actions"
+										>
+											<MoreVertical class="size-4" />
+										</Button>
+									{/snippet}
+								</DropdownMenu.Trigger>
+								<DropdownMenu.Content align="end">
+									<DropdownMenu.Item onclick={() => openEditDialog(item)}>Edit</DropdownMenu.Item>
+									<DropdownMenu.Item
+										variant="destructive"
+										onclick={() => openDeleteDialog(item)}
+									>Delete</DropdownMenu.Item>
+								</DropdownMenu.Content>
+							</DropdownMenu.Root>
 							{#if item.content}
 								<p class="whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
 								>{item.content}</p>
@@ -287,11 +400,16 @@
 	</div>
 
 	<form
-		class="flex shrink-0 items-center gap-2 border-t bg-background px-4 py-4 pb-6"
+		class="flex shrink-0 items-center gap-2 border-t bg-background px-4 py-4 pb-6 transition-shadow {dragOver
+			? 'shadow-[inset_0_0_0_2px] shadow-ring'
+			: ''}"
 		onsubmit={(e) => {
 			e.preventDefault();
 			send();
 		}}
+		ondragover={handleDragOver}
+		ondragleave={handleDragLeave}
+		ondrop={handleDrop}
 	>
 		<input
 			type="file"
@@ -301,7 +419,17 @@
 			onchange={handleFileSelect}
 		/>
 		<div class="flex flex-1 flex-col">
-			{#if selectedFile}
+			{#if dragOver}
+				<div
+					class="mb-2 flex items-center gap-2 rounded-lg border border-dashed border-ring bg-accent/50 p-2 text-sm text-muted-foreground"
+				>
+					Drop files here (png, jpeg, gif, webp, pdf)
+				</div>
+			{:else if dragError}
+				<div class="mb-2 rounded-lg border border-destructive/50 bg-destructive/10 p-2 text-sm text-destructive">
+					{dragError}
+				</div>
+			{:else if selectedFile}
 				<div class="mb-2 flex items-center gap-2 rounded-lg border bg-card p-2">
 					{#if previewUrl}
 						<img src={previewUrl} alt="preview" class="size-12 rounded object-cover" />
@@ -328,6 +456,15 @@
 				</div>
 			{/if}
 			<div class="flex gap-2">
+				<textarea
+					bind:value={message}
+					placeholder="Type a message…"
+					disabled={sending}
+					onpaste={handlePaste}
+					rows={1}
+					class="flex-1 resize-none rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 max-h-[22.5rem]"
+					style="field-sizing: content"
+				></textarea>
 				<Button
 					type="button"
 					variant="ghost"
@@ -339,14 +476,6 @@
 				>
 					<Paperclip class="size-4" />
 				</Button>
-				<textarea
-					bind:value={message}
-					placeholder="Type a message…"
-					disabled={sending}
-					rows={1}
-					class="flex-1 resize-none rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 max-h-[22.5rem]"
-					style="field-sizing: content"
-				></textarea>
 				<Button type="submit" disabled={sending || (!message.trim() && !selectedFile)}>
 					<Send class="size-4" /> Send
 				</Button>
@@ -425,5 +554,42 @@
 				</Button>
 			</div>
 		{/if}
+	</Dialog.Content>
+</Dialog.Root>
+
+<Dialog.Root open={!!editingItem} onOpenChange={(open) => { if (!open) editingItem = null; }}>
+	<Dialog.Content>
+		<Dialog.Header>
+			<Dialog.Title>Edit Message</Dialog.Title>
+		</Dialog.Header>
+		<textarea
+			bind:value={editContent}
+			rows={4}
+			class="w-full resize-none rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+		></textarea>
+		<Dialog.Footer>
+			<Button
+				variant="outline"
+				disabled={editSaving}
+				onclick={() => { editingItem = null; }}
+			>Cancel</Button>
+			<Button disabled={editSaving || !editContent.trim()} onclick={handleSaveEdit}
+			>{editSaving ? "Saving…" : "Save"}</Button>
+		</Dialog.Footer>
+	</Dialog.Content>
+</Dialog.Root>
+
+<Dialog.Root open={!!deletingItem} onOpenChange={(open) => { if (!open) deletingItem = null; }}>
+	<Dialog.Content>
+		<Dialog.Header>
+			<Dialog.Title>Delete Message</Dialog.Title>
+			<Dialog.Description>This action cannot be undone.</Dialog.Description>
+		</Dialog.Header>
+		<Dialog.Footer>
+			<Button variant="outline" disabled={deletePending} onclick={() => { deletingItem = null; }}
+			>Cancel</Button>
+			<Button variant="destructive" disabled={deletePending} onclick={handleConfirmDelete}
+			>{deletePending ? "Deleting…" : "Delete"}</Button>
+		</Dialog.Footer>
 	</Dialog.Content>
 </Dialog.Root>
