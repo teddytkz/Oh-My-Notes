@@ -15,6 +15,10 @@ export type NoteItem = {
 	noteId: number;
 	content: string;
 	createdAt: string;
+	attachmentFilename: string | null;
+	attachmentMimeType: string | null;
+	attachmentSize: number | null;
+	attachmentPath: string | null;
 };
 
 class NotesStore {
@@ -72,19 +76,28 @@ class NotesStore {
 		}
 	}
 
-	async addItem(noteId: number, content: string) {
+	async addItem(noteId: number, contentOrFormData: string | FormData) {
 		this.error = "";
 		try {
+			const isFormData = contentOrFormData instanceof FormData;
 			const res = await fetch(`/api/notes/${noteId}/items`, {
 				method: "POST",
-				headers: { "content-type": "application/json" },
-				body: JSON.stringify({ content }),
+				headers: isFormData ? {} : { "content-type": "application/json" },
+				body: isFormData ? contentOrFormData : JSON.stringify({ content: contentOrFormData }),
 			});
-			if (!res.ok) throw new Error("Failed to add item");
+			if (!res.ok) {
+				let msg = "Failed to add item";
+				try {
+					const body = (await res.json()) as { message?: string };
+					if (body.message) msg = body.message;
+				} catch {}
+				throw new Error(msg);
+			}
 			const body = (await res.json()) as { item: NoteItem };
 			this.items = [...this.items, body.item];
 		} catch (e) {
 			this.error = e instanceof Error ? e.message : "Something went wrong";
+			throw e;
 		}
 	}
 

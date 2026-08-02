@@ -40,7 +40,11 @@ export const noteItems = mysqlTable('note_items', {
 	id: int('id').autoincrement().primaryKey(),
 	noteId: int('note_id').notNull(),
 	content: text('content').notNull(),
-	createdAt: timestamp('created_at').defaultNow().notNull()
+	createdAt: timestamp('created_at').defaultNow().notNull(),
+	attachmentFilename: varchar('attachment_filename', { length: 255 }),
+	attachmentMimeType: varchar('attachment_mime_type', { length: 100 }),
+	attachmentSize: int('attachment_size'),
+	attachmentPath: varchar('attachment_path', { length: 500 })
 });
 
 export type NoteItem = typeof noteItems.$inferSelect;

@@ -2,8 +2,21 @@
 
 ## [Unreleased]
 
+### Security
+
+- [2026-08-02] Planned: Fix-007 — WebP magic byte validation accepts RIFF-spoofed AVI/WAV. Current check (RIFF at bytes 0-3) insufficient; WebP requires RIFF at 0-3 AND `WEBP` at 8-11. Special-case `image/webp` in `validateMagicBytes()` to verify both signatures (`docs/planning/fix-007-webp-magic-bytes.md`).
+- [2026-08-02] **CRITICAL:** Fix-006 — File attachment security overhaul (7 vulnerabilities, CVSS 10.0 → 5.3)
+  - Move uploads outside `static/` directory, add authenticated endpoint (`src/routes/api/uploads/`)
+  - Add magic byte validation to prevent MIME type spoofing
+  - Add CSRF origin validation in `src/hooks.server.ts`
+  - Add CSP headers to block SVG script execution
+  - Add per-user storage quota (100MB)
+  - Sanitize filenames before storage
+  - Fix memory leak in file preview (`src/routes/dashboard/[idUser]/[idNote]/+page.svelte`)
+
 ### Added
 
+- [2026-08-02] Planned: File attachment support (PDF and images) for dashboard messages. Users can attach files via paperclip button in composer, view attachments in message bubbles, and click to open preview dialog. Files stored on filesystem in `static/uploads/:userId/:noteId/`, schema adds attachment columns to `note_items`, 10MB size limit, MIME validation for images and PDF only (`docs/planning/prd-010-file-attachments.md`).
 - [2026-07-30] Planned: `users.role` (`administrator`/`user`), JWT-carried role, removal of self-registration (`/register`, `register-form.svelte`, `POST /api/auth/register`), admin-only `/dashboard/admin/users` (list/create/delete users, view another user's profile+sessions read-only), and an admin sidebar selector to view/manage a specific user's notes (full CRUD) or "All" users' notes tagged by owner. Notes API (`/api/notes*`) gains owner-or-admin authorization and `?userId=`/`?all=1` scoping, backward-compatible for non-admins (`docs/planning/prd-009-admin-roles-user-management.md`).
 
 ### Fixed
